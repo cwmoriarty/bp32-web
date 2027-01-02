@@ -105,6 +105,7 @@ export class BrownBlasterAudioEngine {
     this._persistTimer = null;
     this._wakeLock = null;
     this._bgAudio = null;
+    this._volSeq = 0;
     this._loadPersisted();
     this._rebuildScaleCache();
 
@@ -583,6 +584,7 @@ export class BrownBlasterAudioEngine {
       }
       if (Number.isInteger(d.pat)) {
         const idx = ((d.pat % PATTERNS.length) + PATTERNS.length) % PATTERNS.length;
+        this.customPatternName = null;
         this.patternIndex = idx;
         this.workingNotes = [...PATTERNS[idx].notes];
         this.workingBass = [...PATTERNS[idx].bass];
@@ -624,6 +626,15 @@ export class BrownBlasterAudioEngine {
     }
   }
 
+  _syncPowerSideEffects() {
+    if (!this.powerOn) {
+      this.scopeSamples.fill(0);
+    }
+    this._syncWakeLock(this.powerOn);
+    this._syncBgAudioAnchor(this.powerOn);
+    this._syncMediaSession();
+  }
+
   async setPower(on) {
     if (on) await this.ensureAudio();
     this.powerOn = !!on;
@@ -634,15 +645,12 @@ export class BrownBlasterAudioEngine {
       this.stopSequencer();
       this.releaseAllManualNotes();
       this.clearSleepTimer();
-      this.scopeSamples.fill(0);
     }
     if (this.worklet) {
       this.worklet.port.postMessage({ type: 'power', on: this.powerOn });
       this.worklet.port.postMessage({ type: 'volume', value: this.volume });
     }
-    this._syncWakeLock(this.powerOn);
-    this._syncBgAudioAnchor(this.powerOn);
-    this._syncMediaSession();
+    this._syncPowerSideEffects();
     this.emit('power');
   }
 
@@ -651,7 +659,9 @@ export class BrownBlasterAudioEngine {
   }
 
   async setVolume(v, commit = false) {
+    const seq = ++this._volSeq;
     const clamped = Math.min(1, Math.max(0, v));
+    const wasPowerOn = this.powerOn;
     // Dead-zone power switch: turns off at <= 0.025, requires >= 0.06 turn to enable
     if (clamped <= 0.025) {
       this.volume = 0;
@@ -663,6 +673,7 @@ export class BrownBlasterAudioEngine {
       }
     } else if (!this.powerOn && clamped >= 0.06) {
       await this.ensureAudio();
+      if (seq !== this._volSeq) return;
       this.powerOn = true;
       this.volume = clamped;
     } else {
@@ -675,6 +686,9 @@ export class BrownBlasterAudioEngine {
     if (this.worklet) {
       this.worklet.port.postMessage({ type: 'power', on: this.powerOn });
       this.worklet.port.postMessage({ type: 'volume', value: this.volume });
+    }
+    if (this.powerOn !== wasPowerOn) {
+      this._syncPowerSideEffects();
     }
     this.emit('volume');
   }
@@ -722,6 +736,7 @@ export class BrownBlasterAudioEngine {
     if (this.worklet) {
       this.worklet.port.postMessage({ type: 'mode', mode: this.mode });
     }
+    this._syncMediaSession();
     this.emit('mode');
   }
 
@@ -856,7 +871,7 @@ export class BrownBlasterAudioEngine {
     if (next === this.octaveShift) return;
     this.releaseAllManualNotes();
     this.octaveShift = next;
-    this.emit('synth');
+    this.emit('octave');
   }
 
   toggleMidiLearn() {
@@ -996,6 +1011,7 @@ export class BrownBlasterAudioEngine {
       if (this.volume <= 0.04) this.volume = Math.max(0.5, this.lastActiveVolume);
       this.worklet.port.postMessage({ type: 'power', on: true });
       this.worklet.port.postMessage({ type: 'volume', value: this.volume });
+      this._syncPowerSideEffects();
       this.emit('power');
     }
 
@@ -1086,6 +1102,7 @@ export class BrownBlasterAudioEngine {
       if (this.volume <= 0.04) this.volume = Math.max(0.5, this.lastActiveVolume);
       this.worklet.port.postMessage({ type: 'power', on: true });
       this.worklet.port.postMessage({ type: 'volume', value: this.volume });
+      this._syncPowerSideEffects();
       this.emit('power');
     }
     if (this.latchedNotes.has(note)) {
@@ -1235,6 +1252,8 @@ export class BrownBlasterAudioEngine {
       if (this.volume <= 0.04) this.volume = Math.max(0.5, this.lastActiveVolume);
       this.worklet.port.postMessage({ type: 'power', on: true });
       this.worklet.port.postMessage({ type: 'volume', value: this.volume });
+      this._syncPowerSideEffects();
+      this.emit('power');
     }
     this.seqRunning = true;
     this.seqStep = 0;

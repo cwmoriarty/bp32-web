@@ -1,12 +1,12 @@
 // Offline-first service worker for BrownBlaster32 / BP32
-const CACHE_NAME = 'brownblaster-v10';
+const CACHE_NAME = 'brownblaster-v11';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './icon.png',
-  './og-image.png',
   './manifest.webmanifest',
+  './js/init.js',
   './js/app.js',
   './js/audio-engine.js',
   './js/dsp-processor.js',
@@ -34,18 +34,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  const cacheKey = url.search ? new Request(url.origin + url.pathname) : event.request;
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(cacheKey).then((cached) => {
       const networkFetch = fetch(event.request)
         .then((res) => {
           if (res && res.ok && res.type === 'basic') {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
+            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || networkFetch;
+        .catch(() => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+      if (cached) {
+        event.waitUntil(networkFetch);
+        return cached;
+      }
+      return networkFetch;
     })
   );
 });

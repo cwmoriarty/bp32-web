@@ -20,10 +20,8 @@
   --ink: light-dark(#252524, #edeae3);
   --muted: light-dark(#56534d, #9c9890);
   --orange: light-dark(#e8541e, #f05d26);
-  --orange-bright: light-dark(#f97440, #ff7b47);
   --green: light-dark(#2d6a4f, #74c69d);
   --green-soft: light-dark(rgba(45, 106, 79, 0.14), rgba(116, 198, 157, 0.16));
-  --green-ink: light-dark(#ffffff, #0c1f17);
 
   /* Recessed LCD */
   --lcd-top: light-dark(#bcc2b6, #111914);
@@ -388,9 +386,6 @@ body {
   --slider-track-size: 6px;
   --slider-thumb-w: 22px;
   --slider-thumb-h: 34px;
-  --attr-min: -12;
-  --attr-max: 12;
-  --control-value: 0;
   writing-mode: vertical-lr;
   direction: rtl;
   appearance: none;

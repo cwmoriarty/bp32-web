@@ -4,15 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <script>
-    try {
-      document.querySelector('meta[name="color-scheme"]').content =
-        localStorage.getItem('color-scheme') ?? 'light dark';
-      if (location.hostname.toLowerCase().startsWith('bp32.') || location.search.includes('mode=synth')) {
-        document.documentElement.classList.add('init-synth');
-      }
-    } catch {}
-  </script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <script src="./js/init.js"></script>
   <title>BrownBlaster32</title>
   <meta name="description" content="12-band brown noise generator with live spectrum analyzer and BP32 synthesizer with 11 studio FX and Web MIDI.">
   <meta property="og:title" content="BP32 — Vintage Synthesizer & 11 Studio FX">
@@ -256,7 +250,7 @@
         </div>
       </section>
 
-      <p class="dialog-credits">HAIR engines inspired by Mutable Instruments (MIT). 1,024 Bach BWV works from public-domain / CC0 / BSD editions (MutopiaProject, DCMLab, music21). All processing runs locally. <a href="https://brownblaster.app/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://brownblaster.app/" target="_blank" rel="noopener">iOS &amp; Android</a></p>
+      <p class="dialog-credits">HAIR engines inspired by Mutable Instruments (MIT). 1,024 Bach BWV works from public-domain / CC0 / BSD editions (MutopiaProject, DCMLab, music21). All processing runs locally. <a href="https://brownblaster.app/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="https://brownblaster.app/" target="_blank" rel="noopener noreferrer">iOS &amp; Android</a></p>
     </div>
   </dialog>
 
