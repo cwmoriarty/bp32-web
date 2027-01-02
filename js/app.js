@@ -273,7 +273,6 @@ grilleBtn.addEventListener('click', () => {
 // ---------- 5. 12-Band EQ Faders (Native <input type="range">) ----------
 function syncSingleFaderDOM(input, val) {
   if (parseFloat(input.value) !== val) input.value = String(val);
-  input.style.setProperty('--control-value', String(val));
   input.setAttribute('aria-valuetext', `${val.toFixed(1)} dB`);
 }
 
@@ -300,8 +299,6 @@ function buildFaders() {
     input.max = '12';
     input.step = '0.1';
     input.value = String(engine.bandGains[i]);
-    input.style.setProperty('--attr-min', '-12');
-    input.style.setProperty('--attr-max', '12');
     input.setAttribute('aria-label', `${label} Hz band`);
     syncSingleFaderDOM(input, engine.bandGains[i]);
 
@@ -762,13 +759,34 @@ patternSelect.addEventListener('change', () => {
   engine.selectPattern(Number(patternSelect.value));
 });
 
+function syncPatternSelectorUI() {
+  const hasCustomOpt = patternSelect.options.length > 0 && patternSelect.options[0].value === '__custom__';
+  if (engine.customPatternName) {
+    if (!hasCustomOpt || patternSelect.options[0].textContent !== engine.customPatternName) {
+      populatePatternSelect();
+    }
+    patternSelect.value = '__custom__';
+    return;
+  }
+  const cat = PATTERNS[engine.patternIndex].cat;
+  if (cat !== selectedCategory || hasCustomOpt) {
+    selectedCategory = cat;
+    syncCategoryTabs();
+    populatePatternSelect();
+  } else if (patternSelect.value !== String(engine.patternIndex)) {
+    patternSelect.value = String(engine.patternIndex);
+  }
+}
+
+const MAX_MIDI_BYTES = 2 * 1024 * 1024;
+
 async function handleMidiFile(file) {
   if (!file) return;
   try {
+    if (file.size > MAX_MIDI_BYTES) throw new Error('MIDI file exceeds 2 MB limit.');
     const buf = await file.arrayBuffer();
     const parsed = parseMidiFile(buf, file.name);
     engine.loadCustomPattern(parsed);
-    populatePatternSelect();
     if (!engine.seqRunning) await engine.startSequencer();
   } catch (err) {
     showTempLcd('Err', 'MIDI');
@@ -811,27 +829,11 @@ playPatchBtn.addEventListener('click', async () => {
 patPrevBtn.addEventListener('click', (e) => {
   const step = e.shiftKey ? 32 : 1;
   engine.selectPattern(engine.patternIndex - step);
-  const cat = PATTERNS[engine.patternIndex].cat;
-  if (cat !== selectedCategory) {
-    selectedCategory = cat;
-    syncCategoryTabs();
-    populatePatternSelect();
-  } else {
-    patternSelect.value = String(engine.patternIndex);
-  }
 });
 
 patNextBtn.addEventListener('click', (e) => {
   const step = e.shiftKey ? 32 : 1;
   engine.selectPattern(engine.patternIndex + step);
-  const cat = PATTERNS[engine.patternIndex].cat;
-  if (cat !== selectedCategory) {
-    selectedCategory = cat;
-    syncCategoryTabs();
-    populatePatternSelect();
-  } else {
-    patternSelect.value = String(engine.patternIndex);
-  }
 });
 
 // Catalog Search, Favorites & Curated Sound Patches Dialog
@@ -1625,12 +1627,17 @@ engine.subscribe((event, _, detail) => {
       updateSynthLcdReadout();
       break;
     case 'pattern':
+      syncPatternSelectorUI();
+      buildPiano();
+      updateSynthUI();
+      ensureVisualLoop();
+      break;
+    case 'octave':
       buildPiano();
       updateSynthUI();
       ensureVisualLoop();
       break;
     case 'synth':
-      buildPiano();
       updateSynthUI();
       ensureVisualLoop();
       break;

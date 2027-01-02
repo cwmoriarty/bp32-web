@@ -1,10 +1,10 @@
 // Minimal zero-dependency Standard MIDI File (.mid Type 0 & Type 1) parser
 // Quantizes the first 32 or 64 sixteenth-note steps into { name, bpm, notes, bass } locally in the browser.
 
-function readVLQ(view, state) {
+function readVLQ(view, state, limit = view.byteLength) {
   let val = 0;
   for (let i = 0; i < 4; i++) {
-    if (state.off >= view.byteLength) return val;
+    if (state.off >= limit) return val;
     const b = view.getUint8(state.off++);
     val = (val << 7) | (b & 0x7F);
     if ((b & 0x80) === 0) break;
@@ -43,7 +43,7 @@ export function parseMidiFile(arrayBuffer, fileName = 'Imported MIDI') {
     let runningStatus = 0;
 
     while (st.off < trackEnd) {
-      tick += readVLQ(view, st);
+      tick += readVLQ(view, st, trackEnd);
       if (st.off >= trackEnd) break;
       let status = view.getUint8(st.off);
       if (status < 0x80) {
@@ -54,15 +54,16 @@ export function parseMidiFile(arrayBuffer, fileName = 'Imported MIDI') {
       }
 
       if (status === 0xFF) {
+        if (st.off >= trackEnd) break;
         const metaType = view.getUint8(st.off++);
-        const len = readVLQ(view, st);
+        const len = readVLQ(view, st, trackEnd);
         if (metaType === 0x51 && len === 3 && st.off + 3 <= trackEnd) {
           const usPerBeat = (view.getUint8(st.off) << 16) | (view.getUint8(st.off + 1) << 8) | view.getUint8(st.off + 2);
           if (usPerBeat > 0) bpm = Math.min(220, Math.max(40, Math.round(60000000 / usPerBeat)));
         }
         st.off = Math.min(trackEnd, st.off + len);
       } else if (status === 0xF0 || status === 0xF7) {
-        const len = readVLQ(view, st);
+        const len = readVLQ(view, st, trackEnd);
         st.off = Math.min(trackEnd, st.off + len);
       } else {
         const cmd = status & 0xF0;
